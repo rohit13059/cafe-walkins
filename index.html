@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cafe Walk-ins Sample Dashboard</title>
+<meta name="description" content="Sample of a live walk-in report for a group of cafes. Every number is simulated.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;600;700&amp;family=Source+Serif+4:wght@400;600;700&amp;display=swap">
+<style>
+/* Plan: a daily statement for the owner. The day's count on a navy band, supporting figures in a ruled table, serif numerals, large plain labels. Blue stands for walk-ins and green for occupancy. Left aligned. */
+:root {
+  color-scheme: light;
+  --navy: #132a4d; --blue: #2459a8; --green: #0b7a52; --gold: #e0b03a; --ink: #101b2d; --muted: #445068;
+  --paper: #f3f4f6; --white: #ffffff; --rule: #cdd3dc; --line: #7c889e; --note: #fbefc9;
+  --blue-soft: #7d90b0; --green-soft: #589c7f; --up: #156a3f; --down: #b3261e;
+  --font-display: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-body: "Libre Franklin", "Helvetica Neue", Arial, system-ui, sans-serif;
+}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--font-body); font-size: 1.0625rem; line-height: 1.45; }
+.app { box-sizing: border-box; max-width: 1060px; margin: 0 auto; padding: 22px 16px 44px; display: flex; flex-direction: column; gap: 18px; }
+.app :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+
+<style>
+.top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; padding-bottom: 16px; border-bottom: 2px solid var(--navy); }
+.title { flex: 1 1 auto; margin: 0; font: 600 clamp(1.5rem, 7vw, 1.875rem)/1.1 var(--font-display); }
+.cafe { appearance: none; -webkit-appearance: none; flex: none; min-width: 136px; min-height: 46px; padding: 10px 42px 10px 14px; border: 1px solid var(--line); border-radius: 6px; color: var(--ink); font: 600 1.0625rem/1.2 var(--font-body); cursor: pointer;
+  background: var(--white) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='9' viewBox='0 0 14 9'%3E%3Cpath d='M1.5 1.5 7 7l5.5-5.5' fill='none' stroke='%23101b2d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center; }
+.demo-row { flex: 0 0 100%; margin: 0; }
+.demo { display: inline-block; padding: 3px 9px; border: 1px solid #dcc06a; border-radius: 4px; background: var(--note); font-size: 0.9375rem; font-weight: 500; line-height: 1.35; }
+.tabs { display: grid; grid-template-columns: repeat(3, minmax(max-content, 1fr)); gap: 8px; }
+.tab { min-height: 46px; padding: 10px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--white); color: var(--ink); font: 600 1rem/1.2 var(--font-body); white-space: nowrap; cursor: pointer; }
+.tab:hover { background: #e9edf3; }
+.tab[aria-selected="true"] { border-color: var(--navy); background: var(--navy); color: var(--white); }
+@media (min-width: 640px) { .tabs { display: flex; } .tab { padding: 10px 24px; } }
+</style>
+<header class="top">
+  <h1 class="title">Cafe walk-ins</h1>
+  <select class="cafe" id="cafe" aria-label="Choose a cafe">
+    <option value="0">Cafe 1</option><option value="1">Cafe 2</option><option value="2">Cafe 3</option><option value="3">Cafe 4</option><option value="4">Cafe 5</option>
+    <option value="5">Cafe 6</option><option value="6">Cafe 7</option><option value="7">Cafe 8</option><option value="8">Cafe 9</option><option value="9">Cafe 10</option>
+  </select>
+  <p class="demo-row"><span class="demo" id="demo-note">Sample report with simulated numbers</span></p>
+</header>
+<div class="tabs" role="tablist" aria-label="Pages" id="tabs">
+  <button class="tab" role="tab" type="button" id="tab-live" data-view="live" aria-controls="view-live" aria-selected="true">Live</button>
+  <button class="tab" role="tab" type="button" id="tab-summary" data-view="summary" aria-controls="view-summary" aria-selected="false" tabindex="-1">Day summary</button>
+  <button class="tab" role="tab" type="button" id="tab-compare" data-view="compare" aria-controls="view-compare" aria-selected="false" tabindex="-1">Compare</button>
+</div>
+
+<style>
+.view { display: flex; flex-direction: column; gap: 14px; }
+.hero { display: grid; gap: 16px; padding: 22px 20px 24px; border-radius: 6px; background: var(--navy); color: var(--white); }
+.hero :focus-visible { outline-color: var(--white); }
+.hero-top { display: flex; align-items: center; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; }
+.sign { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 10px; border-radius: 4px; background: var(--white); color: var(--ink); font-weight: 600; font-size: 1rem; line-height: 1.2; }
+.sign-dot { width: 10px; height: 10px; border-radius: 50%; background: #1f9254; }
+.sign[data-state="closed"] .sign-dot { background: var(--down); }
+.sign[data-state="before"] .sign-dot { background: #c98a04; }
+.hero-clock { font-size: 1rem; font-variant-numeric: tabular-nums; }
+.hero-label { margin: 0; font-weight: 500; font-size: 1.125rem; line-height: 1.25; }
+.digits { margin: 4px 0 0; font: 600 clamp(5.5rem, 27vw, 9.5rem)/0.95 var(--font-display); font-variant-numeric: lining-nums tabular-nums; letter-spacing: -0.01em; white-space: nowrap; }
+.digit { display: inline-block; }
+.roll { animation: roll 0.35s ease-out; }
+@keyframes roll { from { opacity: 0; transform: translateY(0.14em); } to { opacity: 1; transform: none; } }
+.hero-day { display: flex; flex-direction: column; gap: 8px; }
+.track { position: relative; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.26); }
+.track-fill { position: absolute; left: 0; top: 0; bottom: 0; width: 0; border-radius: 3px; background: var(--gold); }
+.track-ends { display: flex; justify-content: space-between; gap: 12px; font-size: 0.9375rem; }
+.hero-note { margin: 4px 0 0; font-size: 1rem; line-height: 1.4; }
+.hero-link { align-self: flex-start; min-height: 44px; margin-top: 4px; padding: 9px 16px; border: 1px solid var(--white); border-radius: 6px; background: transparent; color: var(--white); font: 600 1rem/1.2 var(--font-body); cursor: pointer; }
+.hero-link:hover { background: rgba(255, 255, 255, 0.14); }
+@media (min-width: 860px) {
+  .hero { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); grid-template-areas: "count top" "count day"; column-gap: 56px; row-gap: 20px; padding: 34px 40px 36px; }
+  .hero-top { grid-area: top; align-self: end; }
+  .hero-count { grid-area: count; align-self: center; }
+  .hero-day { grid-area: day; align-self: start; }
+}
+.figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; border: 1px solid var(--rule); border-radius: 6px; background: var(--rule); overflow: hidden; }
+.fig { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 4px; min-width: 0; padding: 16px 14px 18px; background: var(--white); }
+.fig-label { margin: 0; font-weight: 600; font-size: 1rem; line-height: 1.25; }
+.fig-num { margin: 0; font: 600 clamp(2.5rem, 11vw, 3.25rem)/1.05 var(--font-display); font-variant-numeric: lining-nums tabular-nums; overflow-wrap: anywhere; }
+.fig-num small { margin-left: 0.14em; font-size: 0.5em; }
+.fig-note { margin: 0; color: var(--muted); font-size: 0.9375rem; line-height: 1.3; }
+.fig-note b { color: var(--ink); font-weight: 600; }
+@media (min-width: 860px) { .figs { grid-template-columns: repeat(4, minmax(0, 1fr)); } .fig { padding: 20px 22px 22px; } }
+</style>
+<section class="view" id="view-live" role="tabpanel" aria-labelledby="tab-live">
+  <div class="hero" id="hero">
+    <div class="hero-top">
+      <span class="sign" id="sign" data-state="open"><i class="sign-dot"></i><span id="sign-text"></span></span>
+      <span class="hero-clock" id="clock"></span>
+    </div>
+    <div class="hero-count">
+      <p class="hero-label" id="hero-label">Walk-ins today</p>
+      <p class="digits" id="digits" aria-hidden="true"></p>
+      <p class="sr" id="digits-sr"></p>
+    </div>
+    <div class="hero-day">
+      <div class="track" aria-hidden="true"><div class="track-fill" id="track-fill"></div></div>
+      <div class="track-ends" aria-hidden="true"><span id="open-at"></span><span id="close-at"></span></div>
+      <p class="hero-note" id="hero-note"></p>
+      <button class="hero-link" id="hero-link" type="button" data-day="yesterday" hidden>See yesterday's summary</button>
+    </div>
+  </div>
+  <div class="figs">
+    <article class="fig" id="plate-inside"><p class="fig-label">Inside now</p><p class="fig-num" id="inside"></p><p class="fig-note">people in the cafe</p></article>
+    <article class="fig" id="plate-occ"><p class="fig-label">Occupancy now</p><p class="fig-num" id="occ-now"></p><p class="fig-note" id="occ-now-sub"></p></article>
+    <article class="fig" id="plate-hour"><p class="fig-label">Walk-ins this hour</p><p class="fig-num" id="this-hour"></p><p class="fig-note" id="this-hour-sub"></p></article>
+    <article class="fig" id="plate-last"><p class="fig-label">Last walk-in</p><p class="fig-num" id="last-in"></p><p class="fig-note" id="last-in-sub"></p></article>
+  </div>
+</section>
+
+<style>
+.view-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 16px; flex-wrap: wrap; }
+.view-title { margin: 0; font: 600 1.625rem/1.15 var(--font-display); text-wrap: balance; }
+.view-sub { margin: 4px 0 0; color: var(--muted); font-size: 1rem; }
+.seg { display: flex; gap: 8px; }
+.seg-btn { min-height: 44px; padding: 9px 16px; border: 1px solid var(--line); border-radius: 6px; background: var(--white); color: var(--ink); font: 600 1rem/1.2 var(--font-body); cursor: pointer; }
+.seg-btn:hover { background: #e9edf3; }
+.seg-btn[aria-pressed="true"] { border-color: var(--navy); background: var(--navy); color: var(--white); }
+.lead { margin: 0; max-width: 64ch; font: 400 1.1875rem/1.5 var(--font-display); text-wrap: pretty; }
+.cards { display: grid; gap: 14px; }
+@media (min-width: 860px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.card { display: flex; flex-direction: column; gap: 14px; min-width: 0; padding: 18px 16px; border: 1px solid var(--rule); border-radius: 6px; background: var(--white); }
+.card-title { margin: 0; font: 600 1.375rem/1.2 var(--font-display); text-wrap: balance; }
+.rank { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.rank-row { display: flex; align-items: center; gap: 12px; padding: 9px 0; border-top: 1px solid var(--rule); font-size: 1.0625rem; }
+.rank-row:first-child { padding-top: 0; border-top: 0; }
+.rank-no { flex: none; width: 28px; height: 28px; border-radius: 4px; background: var(--blue); color: var(--white); font: 600 1rem/28px var(--font-body); text-align: center; }
+.rank-hour { flex: 1; margin: 0; font-weight: 600; }
+.rank-val { margin: 0; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.rank-val small { font-size: 0.9375rem; font-weight: 400; color: var(--muted); }
+.chart { position: relative; width: 100%; min-height: 220px; margin-top: auto; }
+.chart svg { display: block; overflow: visible; }
+.tick { font: 500 0.875rem var(--font-body); fill: var(--muted); font-variant-numeric: tabular-nums; }
+.vlabel { font: 700 0.9375rem var(--font-body); fill: var(--ink); font-variant-numeric: tabular-nums; }
+.grid { stroke: #e1e5eb; stroke-width: 1; }
+.base { stroke: #8c97aa; stroke-width: 1; }
+.hit { fill: transparent; }
+.tip { position: absolute; z-index: 3; pointer-events: none; padding: 7px 11px; border-radius: 4px; background: var(--ink); color: var(--white); font-size: 0.9375rem; line-height: 1.35; white-space: nowrap; }
+.tip b { display: block; font-weight: 600; font-size: 1rem; }
+.empty { margin: 0; padding: 22px 18px; border: 1px dashed var(--line); border-radius: 6px; background: var(--white); }
+.empty .seg-btn { margin-top: 14px; }
+.notes { font-size: 1rem; color: var(--muted); }
+.notes summary { padding: 6px 0; cursor: pointer; font-weight: 600; color: var(--blue); }
+.notes ul { margin: 6px 0 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 8px; max-width: 68ch; }
+.table { width: 100%; max-width: 560px; margin-top: 6px; border-collapse: collapse; color: var(--ink); font-variant-numeric: tabular-nums; }
+.table th, .table td { padding: 9px 4px; border-bottom: 1px solid var(--rule); text-align: right; }
+.table th:first-child, .table td:first-child { text-align: left; }
+.table th { color: var(--muted); font-size: 0.9375rem; font-weight: 600; }
+</style>
+<section class="view" id="view-summary" role="tabpanel" aria-labelledby="tab-summary" hidden>
+  <div class="view-head">
+    <div>
+      <h2 class="view-title" id="sum-title"></h2>
+      <p class="view-sub" id="sum-sub"></p>
+    </div>
+    <div class="seg" role="group" aria-label="Which day">
+      <button class="seg-btn" type="button" id="day-today" data-day="today" aria-pressed="true">Today</button>
+      <button class="seg-btn" type="button" id="day-yesterday" data-day="yesterday" aria-pressed="false">Yesterday</button>
+    </div>
+  </div>
+  <div class="empty" id="sum-empty" hidden>
+    <span id="sum-empty-text"></span><br>
+    <button class="seg-btn" type="button" id="sum-empty-btn">Show yesterday</button>
+  </div>
+  <div class="view" id="sum-body">
+    <p class="lead" id="sum-lead"></p>
+    <div class="figs">
+      <article class="fig"><p class="fig-label">Total walk-ins</p><p class="fig-num" id="s-walk"></p><p class="fig-note" id="s-walk-sub"></p></article>
+      <article class="fig"><p class="fig-label">Unique visitors</p><p class="fig-num" id="s-unique"></p><p class="fig-note" id="s-unique-sub"></p></article>
+      <article class="fig"><p class="fig-label">Average occupancy</p><p class="fig-num" id="s-occ"></p><p class="fig-note" id="s-occ-sub"></p></article>
+      <article class="fig"><p class="fig-label">Highest occupancy</p><p class="fig-num" id="s-peak"></p><p class="fig-note" id="s-peak-sub"></p></article>
+    </div>
+    <div class="cards">
+      <article class="card" id="card-hours">
+        <h3 class="card-title">Busiest hours</h3>
+        <ol class="rank" id="top-hours"></ol>
+        <div class="chart" id="chart-hours"></div>
+      </article>
+      <article class="card" id="card-occ">
+        <h3 class="card-title">Occupancy through the day</h3>
+        <dl class="rank" id="occ-facts">
+          <div class="rank-row"><dt class="rank-hour">Average</dt><dd class="rank-val" id="occ-avg"></dd></div>
+          <div class="rank-row"><dt class="rank-hour">Highest</dt><dd class="rank-val" id="occ-peak"></dd></div>
+        </dl>
+        <div class="chart" id="chart-occ"></div>
+      </article>
+    </div>
+    <details class="notes" id="hours-detail">
+      <summary>Hour by hour</summary>
+      <table class="table">
+        <thead><tr><th scope="col">Hour</th><th scope="col">Walk-ins</th><th scope="col">Occupancy</th></tr></thead>
+        <tbody id="hours-body"></tbody>
+      </table>
+    </details>
+    <details class="notes" id="notes">
+      <summary>How these numbers are worked out</summary>
+      <ul>
+        <li>Walk-ins: every time a person crosses the door line coming in. The counter sees outlines, not faces, and stores no video.</li>
+        <li>Unique visitors: walk-ins minus people who most likely stepped out and came back. This is an estimate, because nobody is identified.</li>
+        <li>Occupancy: the people inside at a given moment, as a share of the seats. People inside is walk-ins minus exits.</li>
+        <li>Busiest hours: the clock hours with the most walk-ins.</li>
+      </ul>
+    </details>
+  </div>
+</section>
+
+<style>
+.cmp, .cmp-stats { display: grid; gap: 14px; }
+@media (min-width: 860px) { .cmp { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); } .cmp-stats { grid-auto-rows: 1fr; } }
+.card.is-stat { gap: 6px; justify-content: center; }
+.card-label { margin: 0; font-weight: 600; font-size: 1rem; line-height: 1.35; text-wrap: balance; }
+.delta { display: flex; align-items: center; gap: 0.2em; margin: 0; font: 600 clamp(2.5rem, 10vw, 3.25rem)/1.1 var(--font-display); font-variant-numeric: lining-nums tabular-nums; }
+.delta.is-up { color: var(--up); } .delta.is-down { color: var(--down); }
+.tri { display: none; flex: none; width: 0; height: 0; border-left: 0.24em solid transparent; border-right: 0.24em solid transparent; }
+.delta.is-up .tri { display: block; border-bottom: 0.4em solid currentColor; }
+.delta.is-down .tri { display: block; border-top: 0.4em solid currentColor; }
+.card-sub { margin: 0; color: var(--muted); font-size: 1rem; }
+.big { margin: 0; font: 600 clamp(2.25rem, 9vw, 2.875rem)/1.05 var(--font-display); font-variant-numeric: lining-nums tabular-nums; }
+.big small { font: 400 1.0625rem var(--font-body); color: var(--muted); }
+.league { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.league li { border-top: 1px solid var(--rule); }
+.league-row { display: grid; grid-template-columns: 28px minmax(104px, 0.9fr) minmax(0, 2fr) 64px; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 9px 8px; border: 0; background: transparent; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.league-row:hover { background: var(--paper); }
+.league-row[aria-current="true"] { background: #e8eef7; }
+.league-no { color: var(--muted); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.league-name { font-weight: 600; line-height: 1.25; }
+.league-meta { display: block; font-weight: 400; font-size: 0.9375rem; color: var(--muted); }
+.league-bar { height: 12px; }
+.league-bar i { display: block; height: 100%; min-width: 2px; border-radius: 0 3px 3px 0; background: var(--blue-soft); }
+.league-row[aria-current="true"] .league-bar i { background: var(--blue); }
+.league-val { font: 600 1.375rem var(--font-display); text-align: right; font-variant-numeric: lining-nums tabular-nums; }
+@media (max-width: 520px) {
+  .league-row { grid-template-columns: 24px minmax(0, 1fr) 64px; row-gap: 6px; }
+  .league-bar { grid-column: 2 / 4; grid-row: 2; height: 10px; }
+}
+.foot { margin: 4px 0 0; max-width: 70ch; color: var(--muted); font-size: 0.9375rem; }
+</style>
+<section class="view" id="view-compare" role="tabpanel" aria-labelledby="tab-compare" hidden>
+  <div class="view-head"><h2 class="view-title" id="cmp-title"></h2></div>
+  <div class="cmp">
+    <div class="cmp-stats">
+      <article class="card is-stat" id="card-today"><p class="card-label" id="c-today-label"></p><p class="delta" id="c-today"><i class="tri" aria-hidden="true"></i><span class="sr" id="c-today-dir"></span><span id="c-today-num"></span></p><p class="card-sub" id="c-today-sub"></p></article>
+      <article class="card is-stat" id="card-week"><p class="card-label">Last 7 days against the 7 days before</p><p class="delta" id="c-week"><i class="tri" aria-hidden="true"></i><span class="sr" id="c-week-dir"></span><span id="c-week-num"></span></p><p class="card-sub" id="c-week-sub"></p></article>
+    </div>
+    <article class="card" id="card-days">
+      <h3 class="card-title">Walk-ins per day</h3>
+      <div class="chart" id="chart-days"></div>
+    </article>
+  </div>
+  <article class="card" id="card-league">
+    <h3 class="card-title">All 10 cafes today</h3>
+    <p class="big" id="all-total"></p>
+    <p class="card-sub">Choose a cafe to open its live count.</p>
+    <ol class="league" id="league"></ol>
+  </article>
+</section>
+
+<p class="foot" id="foot">This is a sample report with simulated numbers. No real cafe is connected yet. All times are India time.</p>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  /* ------------------------------------------------------------ time (cafe time is India time) */
+  const IST = 19800000;
+  const nowMs = () => (typeof window.DEMO_CLOCK === 'function' ? window.DEMO_CLOCK() : Date.now());
+  const clock = () => { const t = nowMs() + IST, day = Math.floor(t / 864e5); return {day, sec: Math.floor((t - day * 864e5) / 1000)}; };
+  const dateOf = (day) => new Date(day * 864e5);
+  const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const DOW_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  const pad = (n) => (n < 10 ? '0' : '') + n;
+  const fmtDate = (day) => { const d = dateOf(day); return DOW[d.getUTCDay()] + ' ' + d.getUTCDate() + ' ' + MON[d.getUTCMonth()]; };
+  const MON_LONG = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const fmtLong = (day) => { const d = dateOf(day); return DOW_LONG[d.getUTCDay()] + ', ' + d.getUTCDate() + ' ' + MON_LONG[d.getUTCMonth()]; };
+  const ap = (h) => ((h % 12) || 12) + ((h % 24) < 12 ? ' am' : ' pm');
+  const timeOfMin = (m) => { const h = Math.floor(m / 60) % 24; return ((h % 12) || 12) + ':' + pad(m % 60) + (h < 12 ? ' am' : ' pm'); };
+  const timeOfSec = (s) => { const h = Math.floor(s / 3600) % 24; return ((h % 12) || 12) + ':' + pad(Math.floor(s / 60) % 60) + ':' + pad(s % 60) + (h < 12 ? ' am' : ' pm'); };
+  const hourRange = (h) => ((((h % 24) < 12) === (((h + 1) % 24) < 12) ? String((h % 12) || 12) : ap(h)) + '\u2013\u2060' + ap(h + 1)).replace(/ /g, '\u00a0');
+  const int = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const dur = (sec) => { let m = Math.max(0, Math.floor(sec / 60)); const h = Math.floor(m / 60); m %= 60; return h ? h + ' h ' + m + ' min' : m + ' min'; };
+
+  /* ------------------------------------------------------------ the ten cafes (hours in minutes from midnight) */
+  const CAFES = [
+    {name: 'Cafe 1',  open: 480, close: 1380, seats: 84, base: 430, mix: [1.0, 0.8, 1.3], weekend: 1.45},
+    {name: 'Cafe 2',  open: 420, close: 1320, seats: 56, base: 320, mix: [1.4, 0.7, 0.8], weekend: 1.25},
+    {name: 'Cafe 3',  open: 540, close: 1410, seats: 128, base: 520, mix: [0.6, 0.9, 1.6], weekend: 1.6},
+    {name: 'Cafe 4',  open: 480, close: 1350, seats: 48, base: 270, mix: [1.0, 1.0, 1.0], weekend: 1.3},
+    {name: 'Cafe 5',  open: 450, close: 1290, seats: 66, base: 390, mix: [1.3, 1.1, 0.7], weekend: 1.2},
+    {name: 'Cafe 6',  open: 600, close: 1380, seats: 110, base: 460, mix: [0.4, 1.0, 1.7], weekend: 1.55},
+    {name: 'Cafe 7',  open: 510, close: 1320, seats: 46, base: 250, mix: [0.9, 1.2, 0.9], weekend: 1.35},
+    {name: 'Cafe 8',  open: 420, close: 1260, seats: 60, base: 360, mix: [1.5, 0.9, 0.6], weekend: 1.15},
+    {name: 'Cafe 9',  open: 540, close: 1380, seats: 64, base: 300, mix: [0.7, 1.0, 1.3], weekend: 1.5},
+    {name: 'Cafe 10', open: 480, close: 1320, seats: 76, base: 410, mix: [1.1, 0.9, 1.1], weekend: 1.4}
+  ];
+
+  /* ------------------------------------------------------------ simulated door feed
+     Each cafe-day is generated once from a fixed seed, so every viewer sees the same
+     numbers at the same moment. Nothing here comes from a real door. */
+  const rngFrom = (seed) => () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const gauss = (rng) => { let u = 0; while (u === 0) u = rng(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * rng()); };
+  const bump = (m, mid, spread) => Math.exp(-0.5 * ((m - mid) / spread) * ((m - mid) / spread));
+  const cache = new Map();
+
+  function simulate(ci, day) {
+    const key = ci + ':' + day;
+    if (cache.has(key)) return cache.get(key);
+    const c = CAFES[ci], rng = rngFrom((Math.imul(day, 0x9E3779B1) ^ Math.imul(ci + 1, 0x85EBCA6B)) >>> 0);
+    const dow = dateOf(day).getUTCDay(), weekend = dow === 0 || dow === 6;
+    const dayFactor = [c.weekend * 0.93, 0.9, 0.93, 0.97, 1, 1.15, c.weekend][dow];
+    const mean = c.base * dayFactor * Math.max(0.82, Math.min(1.18, 1 + 0.07 * gauss(rng)));
+    const n = Math.max(0, Math.round(mean + Math.sqrt(mean) * gauss(rng)));
+    const span = c.close - c.open, cum = new Array(span);
+    let total = 0;
+    for (let i = 0; i < span; i++) {
+      const m = c.open + i;
+      let w = 0.16 + c.mix[0] * bump(m, weekend ? 660 : 570, weekend ? 80 : 65) + c.mix[1] * bump(m, 795, 55) + c.mix[2] * bump(m, 1140, 90);
+      w *= Math.min(1, (i + 6) / 30) * Math.min(1, (span - i) / 40);
+      total += w; cum[i] = total;
+    }
+    const people = [];
+    for (let k = 0; k < n; k++) {
+      const u = rng() * total;
+      let lo = 0, hi = span - 1;
+      while (lo < hi) { const mid = (lo + hi) >> 1; if (cum[mid] < u) lo = mid + 1; else hi = mid; }
+      const t = (c.open + lo) * 60 + Math.floor(rng() * 60);
+      const stay = Math.max(6, Math.min(150, Math.exp(3.5 + 0.5 * gauss(rng)) * (t > 61200 ? 1.25 : 1)));
+      people.push({t, out: Math.min(t + Math.round(stay * 60), c.close * 60), again: rng() < 0.06});
+    }
+    people.sort((a, b) => a.t - b.t);
+    const arr = people.map((p) => p.t), exits = people.map((p) => p.out).sort((a, b) => a - b);
+    const againCum = []; let again = 0;
+    people.forEach((p) => { again += p.again ? 1 : 0; againCum.push(again); });
+    const inside = new Array(span);
+    for (let i = 0, a = 0, x = 0; i < span; i++) {
+      const t = (c.open + i) * 60 + 30;
+      while (a < arr.length && arr[a] <= t) a++;
+      while (x < exits.length && exits[x] <= t) x++;
+      inside[i] = a - x;
+    }
+    const sim = {arr, exits, againCum, inside};
+    cache.set(key, sim);
+    return sim;
+  }
+
+  const countLE = (list, T) => { let lo = 0, hi = list.length; while (lo < hi) { const mid = (lo + hi) >> 1; if (list[mid] <= T) lo = mid + 1; else hi = mid; } return lo; };
+
+  /* Everything known about one cafe-day up to second T of that day. */
+  function stats(ci, day, T) {
+    const c = CAFES[ci], s = simulate(ci, day);
+    const walk = countLE(s.arr, T), left = countLE(s.exits, T);
+    const again = walk ? s.againCum[walk - 1] : 0;
+    const minuteNow = Math.min(c.close, Math.floor(T / 60));
+    const hours = [];
+    for (let h = Math.floor(c.open / 60); h < Math.ceil(c.close / 60); h++) {
+      const m0 = Math.max(h * 60, c.open), m1 = Math.min((h + 1) * 60, c.close);
+      const started = m0 * 60 <= T, upTo = Math.min(m1, minuteNow);
+      let occ = null;
+      if (upTo - m0 >= Math.min(20, m1 - m0)) {
+        let sum = 0;
+        for (let m = m0; m < upTo; m++) sum += s.inside[m - c.open];
+        occ = 100 * sum / (upTo - m0) / c.seats;
+      }
+      hours.push({h, walk: started ? countLE(s.arr, Math.min(m1 * 60 - 1, T)) - countLE(s.arr, m0 * 60 - 1) : null, occ, partial: started && T < m1 * 60 - 1});
+    }
+    let avgOcc = null;
+    if (minuteNow > c.open) {
+      let sum = 0;
+      for (let m = c.open; m < minuteNow; m++) sum += s.inside[m - c.open];
+      avgOcc = 100 * sum / (minuteNow - c.open) / c.seats;
+    }
+    const withOcc = hours.filter((x) => x.occ != null);
+    const peak = withOcc.length ? withOcc.reduce((a, b) => (b.occ > a.occ ? b : a)) : null;
+    const top = hours.filter((x) => x.walk > 0).sort((a, b) => b.walk - a.walk || a.h - b.h).slice(0, 3);
+    return {walk, again, unique: walk - again, inside: walk - left, lastT: walk ? s.arr[walk - 1] : null,
+      thisHour: walk - countLE(s.arr, Math.floor(T / 3600) * 3600 - 1), hours, avgOcc, peak, top};
+  }
+
+  const statusOf = (c, sec) => (sec < c.open * 60 ? {key: 'before', text: 'Opens at ' + timeOfMin(c.open)}
+    : sec >= c.close * 60 ? {key: 'closed', text: 'Closed at ' + timeOfMin(c.close)}
+    : {key: 'open', text: 'Open until ' + timeOfMin(c.close)});
+
+  /* ------------------------------------------------------------ small DOM helpers */
+  const $ = (id) => document.getElementById(id);
+  const setText = (el, text) => { if (el.textContent !== text) el.textContent = text; };
+  const put = (id, text) => setText($(id), text);
+  const make = (tag, cls, text) => { const el = document.createElement(tag); if (cls) el.className = cls; if (text != null) el.textContent = text; return el; };
+
+  /* The live count as number tiles. Only the digits that change roll in. */
+  function setDigits(el, n) {
+    const text = int(n), prev = el.getAttribute('data-v') || '';
+    if (text === prev) return;
+    el.setAttribute('data-v', text);
+    const cells = [];
+    for (let i = 0; i < text.length; i++) {
+      const fromRight = text.length - i;
+      const old = prev.length >= fromRight ? prev.charAt(prev.length - fromRight) : '';
+      cells.push(make('span', 'digit' + (prev && old !== text.charAt(i) ? ' roll' : ''), text.charAt(i)));
+    }
+    el.replaceChildren(...cells);
+  }
+
+  /* ------------------------------------------------------------ charts (plain SVG) */
+  const NS = 'http://www.w3.org/2000/svg';
+  const S = (tag, attrs, parent) => { const n = document.createElementNS(NS, tag); Object.keys(attrs || {}).forEach((k) => n.setAttribute(k, attrs[k])); if (parent) parent.appendChild(n); return n; };
+  const label = (svg, cls, text, attrs) => { const n = S('text', Object.assign({class: cls}, attrs || {}), svg); n.textContent = text; return n; };
+  const textW = (node) => { let w = 0; try { w = node.getComputedTextLength(); } catch (e) { w = 0; } return w > 0 ? w : node.textContent.length * 6.4; };
+  const widest = (svg, cls, texts) => { let w = 0; texts.forEach((t) => { const n = label(svg, cls, t); w = Math.max(w, textW(n)); n.remove(); }); return Math.ceil(w); };
+  const drawn = new Map();
+  let hideTip = null;
+
+  function barChart(el, sig, cfg) {
+    const W = Math.max(240, el.clientWidth || 0), key = sig + '|' + W;
+    if (drawn.get(el) === key) return;
+    drawn.set(el, key);
+    const H = cfg.height || 220;
+    const svg = S('svg', {width: W, height: H, viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': cfg.aria});
+    el.replaceChildren(svg);
+    const tip = make('div', 'tip'); tip.hidden = true;
+    const tipValue = make('b'), tipNote = make('span'); tip.append(tipValue, tipNote); el.appendChild(tip);
+    const left = cfg.noAxis ? 4 : widest(svg, 'tick', cfg.ticks.map((t) => t.label)) + 8, right = 4, top = 24, bottom = 24;
+    const y = (v) => H - bottom - (H - bottom - top) * Math.min(1, v / cfg.max);
+    cfg.ticks.forEach((t) => {
+      if (cfg.noAxis && t.v !== 0) return;
+      S('line', {class: t.v === 0 ? 'base' : 'grid', x1: left, x2: W - right, y1: y(t.v), y2: y(t.v)}, svg);
+      if (!cfg.noAxis) label(svg, 'tick', t.label, {x: left - 8, y: y(t.v), dy: '0.32em', 'text-anchor': 'end'});
+    });
+    const n = cfg.items.length, band = (W - left - right) / n, bw = Math.max(3, Math.min(24, band - 2));
+    const step = cfg.everyLabel ? 1 : Math.max(1, Math.ceil((widest(svg, 'tick', cfg.items.map((d) => d.x)) + 10) / band));
+    cfg.items.forEach((d, i) => {
+      const cx = left + band * i + band / 2;
+      if (i % step === 0) {
+        const t = label(svg, 'tick', d.x, {y: H - 6, 'text-anchor': 'middle'}), half = textW(t) / 2;
+        t.setAttribute('x', Math.max(half, Math.min(W - half, cx)));
+      }
+      if (d.value == null) return;
+      const y0 = y(d.value), h = H - bottom - y0, x0 = cx - bw / 2, r = Math.min(4, bw / 2, h);
+      let bar = null;
+      if (h > 0.5) {
+        bar = S('path', {d: 'M' + x0 + ',' + (y0 + h) + 'V' + (y0 + r) + 'Q' + x0 + ',' + y0 + ' ' + (x0 + r) + ',' + y0 + 'H' + (x0 + bw - r) +
+          'Q' + (x0 + bw) + ',' + y0 + ' ' + (x0 + bw) + ',' + (y0 + r) + 'V' + (y0 + h) + 'Z'}, svg);
+        bar.style.fill = d.strong ? cfg.color : cfg.soft;
+      }
+      if (d.text) {
+        const t = label(svg, 'vlabel', d.text, {y: y0 - 6, 'text-anchor': 'middle'}), half = textW(t) / 2;
+        t.setAttribute('x', Math.max(left + half, Math.min(W - half, cx)));
+      }
+      const hit = S('rect', {class: 'hit', x: left + band * i, y: top - 6, width: band, height: H - top - bottom + 6}, svg);
+      const hide = () => { if (bar) bar.style.opacity = ''; tip.hidden = true; if (hideTip === hide) hideTip = null; };
+      const show = () => {
+        if (hideTip && hideTip !== hide) hideTip();
+        hideTip = hide;
+        if (bar) bar.style.opacity = '0.75';
+        tipValue.textContent = d.tip[0]; tipNote.textContent = d.tip[1]; tip.hidden = false;
+        const w = tip.offsetWidth || 150, th = tip.offsetHeight || 46;
+        tip.style.left = Math.max(0, Math.min(W - w, cx - w / 2)) + 'px';
+        tip.style.top = Math.max(0, y0 - th - 8) + 'px';
+      };
+      hit.addEventListener('pointerenter', show);
+      hit.addEventListener('pointerdown', show);
+      hit.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') hide(); });
+    });
+  }
+  const niceMax = (v) => { const steps = [10, 20, 30, 40, 50, 60, 80, 100, 120, 150, 200, 250, 300, 400, 500, 600, 800, 1000, 1200, 1500, 2000]; return steps.find((s) => s >= v) || Math.ceil(v / 1000) * 1000; };
+  const hourTick = (h) => ap(h);
+
+  /* ------------------------------------------------------------ page state */
+  const VIEWS = ['live', 'summary', 'compare'];
+  const state = {cafe: 0, view: 'live', sumDay: null};
+  try { const saved = parseInt(localStorage.getItem('cafe-demo-cafe'), 10); if (saved >= 0 && saved < CAFES.length) state.cafe = saved; } catch (e) { /* storage is optional */ }
+
+  /* ------------------------------------------------------------ Live */
+  function renderLive(k) {
+    const c = CAFES[state.cafe], st = stats(state.cafe, k.day, k.sec), s = statusOf(c, k.sec), open = s.key === 'open';
+    $('sign').setAttribute('data-state', s.key);
+    put('sign-text', s.text);
+    put('clock', fmtLong(k.day) + ', ' + timeOfSec(k.sec));
+    put('hero-label', c.name + ' walk-ins today');
+    setDigits($('digits'), st.walk);
+    put('digits-sr', int(st.walk));
+    $('track-fill').style.width = (100 * Math.max(0, Math.min(1, (k.sec / 60 - c.open) / (c.close - c.open)))).toFixed(2) + '%';
+    put('open-at', 'Opens ' + timeOfMin(c.open));
+    put('close-at', 'Closes ' + timeOfMin(c.close));
+    put('hero-note', open ? 'Counting for ' + dur(k.sec - c.open * 60) + '. ' + dur(c.close * 60 - k.sec) + ' to closing.'
+      : s.key === 'before' ? 'The count starts when the doors open.' : 'Final count for ' + fmtLong(k.day) + '.');
+    const link = $('hero-link');
+    link.hidden = open;
+    link.setAttribute('data-day', s.key === 'before' ? 'yesterday' : 'today');
+    put('hero-link', s.key === 'before' ? 'See yesterday’s summary' : 'See today’s summary');
+    put('inside', open ? int(st.inside) : '0');
+    put('occ-now', (open ? Math.round(100 * st.inside / c.seats) : 0) + '%');
+    put('occ-now-sub', 'of ' + c.seats + ' seats taken');
+    put('this-hour', open ? int(st.thisHour) : '0');
+    put('this-hour-sub', open ? 'since ' + timeOfMin(Math.max(c.open, Math.floor(k.sec / 3600) * 60)) : s.key === 'before' ? 'doors not open yet' : 'doors are closed');
+    const last = $('last-in');
+    if (st.lastT == null) { last.removeAttribute('data-m'); setText(last, '—'); put('last-in-sub', 'no walk-ins yet today'); }
+    else {
+      const m = Math.floor(st.lastT / 60), h = Math.floor(m / 60), ago = k.sec - st.lastT;
+      if (last.getAttribute('data-m') !== String(m)) {
+        last.setAttribute('data-m', String(m));
+        last.replaceChildren(document.createTextNode(((h % 12) || 12) + ':' + pad(m % 60)), make('small', '', h < 12 ? 'am' : 'pm'));
+      }
+      put('last-in-sub', !open ? 'last walk-in of the day' : ago < 45 ? 'just now' : ago < 3600 ? Math.max(1, Math.round(ago / 60)) + ' min ago' : dur(ago) + ' ago');
+    }
+  }
+
+  /* ------------------------------------------------------------ Day summary */
+  function renderSummary(k) {
+    const c = CAFES[state.cafe], opened = k.sec >= c.open * 60;
+    if (!state.sumDay) state.sumDay = k.sec >= c.open * 60 + 1800 ? 'today' : 'yesterday';
+    const isToday = state.sumDay === 'today', day = isToday ? k.day : k.day - 1, T = isToday ? k.sec : 86400;
+    const empty = isToday && !opened, running = isToday && opened && k.sec < c.close * 60;
+    $('day-today').setAttribute('aria-pressed', String(isToday));
+    $('day-yesterday').setAttribute('aria-pressed', String(!isToday));
+    put('sum-title', c.name + (isToday ? (running ? ' today, so far' : ' today') : ' yesterday'));
+    put('sum-sub', empty ? fmtLong(day) : fmtLong(day) + ', ' + timeOfMin(c.open) + ' to ' + timeOfMin(running ? Math.floor(k.sec / 60) : c.close));
+    $('sum-empty').hidden = !empty;
+    $('sum-body').hidden = empty;
+    if (empty) { put('sum-empty-text', c.name + ' opens at ' + timeOfMin(c.open) + '. There is nothing to summarise yet today.'); return; }
+
+    const st = stats(state.cafe, day, T);
+    put('s-walk', int(st.walk));
+    put('s-walk-sub', running ? 'so far, still counting' : 'final count');
+    put('s-unique', int(st.unique));
+    const est = $('s-unique-sub'), estText = ' ' + int(st.again) + ' likely re-entries removed';
+    if (est.getAttribute('data-v') !== estText) { est.setAttribute('data-v', estText); est.replaceChildren(make('b', '', 'Estimate.'), document.createTextNode(estText)); }
+    put('s-occ', st.avgOcc == null ? '—' : Math.round(st.avgOcc) + '%');
+    put('s-occ-sub', 'of ' + c.seats + ' seats');
+    put('s-peak', st.peak ? Math.round(st.peak.occ) + '%' : '—');
+    put('s-peak-sub', st.peak ? 'between ' + hourRange(st.peak.h) : 'too early in the day to say');
+
+    const sig = [state.cafe, day, st.walk, Math.floor(T / 60)].join('|');
+    const list = $('top-hours');
+    if (list.getAttribute('data-sig') !== sig) {
+      list.setAttribute('data-sig', sig);
+      list.replaceChildren(...st.top.map((x, i) => {
+        const li = make('li', 'rank-row');
+        const val = make('span', 'rank-val', int(x.walk) + ' ');
+        val.appendChild(make('small', '', 'walk-ins'));
+        li.append(make('span', 'rank-no', String(i + 1)), make('span', 'rank-hour', hourRange(x.h)), val);
+        return li;
+      }));
+      $('hours-body').replaceChildren(...st.hours.filter((x) => x.walk != null).map((x) => {
+        const tr = make('tr');
+        tr.append(make('td', '', hourRange(x.h) + (x.partial ? ', so far' : '')), make('td', '', int(x.walk)), make('td', '', x.occ == null ? '—' : Math.round(x.occ) + '%'));
+        return tr;
+      }));
+    }
+    const tight = ($('chart-hours').clientWidth || 320) < 430;
+    const strong = new Set(st.top.map((x) => x.h)), best = st.top.length ? st.top[0].h : -1;
+    const top = niceMax(Math.max(1, ...st.hours.map((x) => x.walk || 0)));
+    barChart($('chart-hours'), 'h|' + sig, {
+      aria: 'Bar chart of walk-ins for each hour. Busiest: ' + (st.top.length ? hourRange(best) + ' with ' + int(st.top[0].walk) + ' walk-ins.' : 'none yet.'),
+      max: top, ticks: [{v: 0, label: '0'}, {v: top / 2, label: int(top / 2)}, {v: top, label: int(top)}],
+      color: 'var(--blue)', soft: 'var(--blue-soft)',
+      items: st.hours.map((x) => ({x: hourTick(x.h, tight), value: x.walk, strong: strong.has(x.h), text: x.h === best ? int(x.walk) : '',
+        tip: [int(x.walk || 0) + ' walk-ins', hourRange(x.h) + (x.partial ? ', so far' : '')]}))
+    });
+    put('sum-lead', (running ? 'There have been ' + int(st.walk) + ' walk-ins so far today.' : 'There were ' + int(st.walk) + ' walk-ins ' + (isToday ? 'today.' : 'yesterday.'))
+      + (st.top.length ? ' The busiest hour ' + (running ? 'so far ' : '') + 'was ' + hourRange(st.top[0].h) + ', with ' + int(st.top[0].walk) + ' walk-ins.' : '')
+      + (st.peak ? ' The cafe was fullest between ' + hourRange(st.peak.h) + ', at ' + Math.round(st.peak.occ) + '% of its ' + c.seats + ' seats.' : ''));
+    put('occ-avg', st.avgOcc == null ? 'Too early to say' : Math.round(st.avgOcc) + '% of ' + c.seats + ' seats');
+    put('occ-peak', st.peak ? Math.round(st.peak.occ) + '% between ' + hourRange(st.peak.h) : 'Too early to say');
+    barChart($('chart-occ'), 'o|' + sig, {
+      aria: 'Bar chart of average occupancy for each hour.' + (st.peak ? ' Highest: ' + Math.round(st.peak.occ) + '% between ' + hourRange(st.peak.h) + '.' : ''),
+      max: 100, ticks: [{v: 0, label: '0'}, {v: 50, label: '50%'}, {v: 100, label: '100%'}],
+      color: 'var(--green)', soft: 'var(--green-soft)',
+      items: st.hours.map((x) => { const peak = !!st.peak && st.peak.h === x.h; return {x: hourTick(x.h, tight), value: x.occ, strong: peak, text: peak ? Math.round(x.occ) + '%' : '',
+        tip: [x.occ == null ? '' : Math.round(x.occ) + '% of seats taken', hourRange(x.h) + (x.partial ? ', so far' : '')]}; })
+    });
+  }
+
+  /* ------------------------------------------------------------ Compare */
+  function setDelta(id, now, before) {
+    const el = $(id);
+    if (!before) { put(id + '-num', '—'); put(id + '-dir', ''); el.className = 'delta'; return; }
+    const pct = 100 * (now - before) / before, up = pct > 0.05, down = pct < -0.05;
+    put(id + '-num', Math.abs(pct).toFixed(1) + '%');
+    put(id + '-dir', up ? 'up ' : down ? 'down ' : '');
+    el.className = 'delta' + (up ? ' is-up' : down ? ' is-down' : '');
+  }
+  const leagueRows = CAFES.map((x, i) => {
+    const li = make('li'), row = make('button', 'league-row');
+    row.type = 'button';
+    row.id = 'league-cafe-' + (i + 1);
+    row.setAttribute('data-cafe', String(i));
+    const no = make('span', 'league-no'), name = make('span', 'league-name', x.name), meta = make('span', 'league-meta');
+    const bar = make('span', 'league-bar'), fill = make('i'), val = make('span', 'league-val');
+    name.appendChild(meta); bar.appendChild(fill);
+    row.append(no, name, bar, val);
+    li.appendChild(row);
+    return {li, row, no, meta, fill, val};
+  });
+  function renderCompare(k) {
+    const ci = state.cafe, c = CAFES[ci], dow = dateOf(k.day).getUTCDay();
+    put('cmp-title', c.name + ' compared');
+    const today = stats(ci, k.day, k.sec).walk, lastWeek = countLE(simulate(ci, k.day - 7).arr, k.sec);
+    put('c-today-label', 'Today so far against last ' + DOW_LONG[dow] + ' at this time');
+    setDelta('c-today', today, lastWeek);
+    put('c-today-sub', lastWeek ? int(today) + ' walk-ins against ' + int(lastWeek) : 'The doors have not opened yet.');
+    const full = (d) => simulate(ci, d).arr.length;
+    let week = 0, before = 0;
+    for (let d = 1; d <= 7; d++) { week += full(k.day - d); before += full(k.day - 7 - d); }
+    setDelta('c-week', week, before);
+    put('c-week-sub', int(week) + ' walk-ins against ' + int(before));
+
+    const days = [];
+    for (let d = 7; d >= 1; d--) days.push({x: DOW[dateOf(k.day - d).getUTCDay()], value: full(k.day - d), strong: true, text: int(full(k.day - d)), tip: [int(full(k.day - d)) + ' walk-ins', fmtDate(k.day - d)]});
+    days.push({x: 'Today', value: today, strong: false, text: int(today), tip: [int(today) + ' walk-ins so far', fmtDate(k.day)]});
+    const top = niceMax(Math.max(1, ...days.map((d) => d.value)));
+    barChart($('chart-days'), 'd|' + [ci, k.day, today].join('|'), {
+      aria: 'Bar chart of walk-ins for each of the last 7 days and today so far.',
+      max: top, ticks: [{v: 0, label: '0'}, {v: top / 2, label: int(top / 2)}, {v: top, label: int(top)}],
+      color: 'var(--blue)', soft: 'var(--blue-soft)', items: days, everyLabel: true, noAxis: true
+    });
+
+    const rows = CAFES.map((x, i) => { const st = stats(i, k.day, k.sec), s = statusOf(x, k.sec);
+      return {i, walk: st.walk, meta: s.key === 'open' ? Math.round(100 * st.inside / x.seats) + '% full' : s.key === 'before' ? 'opens ' + timeOfMin(x.open) : 'closed'}; })
+      .sort((a, b) => b.walk - a.walk || a.i - b.i);
+    const all = rows.reduce((sum, r) => sum + r.walk, 0), max = Math.max(1, rows[0].walk);
+    const total = $('all-total');
+    if (total.getAttribute('data-v') !== String(all)) {
+      total.setAttribute('data-v', String(all));
+      total.replaceChildren(document.createTextNode(int(all) + ' '), make('small', '', 'walk-ins so far'));
+    }
+    rows.forEach((r, n) => {
+      const el = leagueRows[r.i];
+      setText(el.no, String(n + 1)); setText(el.meta, r.meta); setText(el.val, int(r.walk));
+      el.fill.style.width = (100 * r.walk / max).toFixed(1) + '%';
+      if (r.i === ci) el.row.setAttribute('aria-current', 'true'); else el.row.removeAttribute('aria-current');
+    });
+    const order = rows.map((r) => r.i).join(','), league = $('league');
+    if (league.getAttribute('data-order') !== order) {
+      league.setAttribute('data-order', order);
+      league.replaceChildren(...rows.map((r) => leagueRows[r.i].li));
+    }
+  }
+
+  /* ------------------------------------------------------------ wiring */
+  function render() {
+    const k = clock();
+    if (state.view === 'live') renderLive(k); else if (state.view === 'summary') renderSummary(k); else renderCompare(k);
+  }
+  function setView(name) {
+    state.view = VIEWS.indexOf(name) >= 0 ? name : 'live';
+    VIEWS.forEach((v) => {
+      $('view-' + v).hidden = v !== state.view;
+      $('tab-' + v).setAttribute('aria-selected', String(v === state.view));
+      $('tab-' + v).tabIndex = v === state.view ? 0 : -1;
+    });
+    render();
+  }
+  function go(name) { if (location.hash.slice(1) !== name) location.hash = name; setView(name); }
+  function setCafe(i) {
+    state.cafe = i;
+    $('cafe').value = String(i);
+    try { localStorage.setItem('cafe-demo-cafe', String(i)); } catch (e) { /* storage is optional */ }
+    render();
+  }
+
+  $('tabs').addEventListener('click', (e) => { const b = e.target.closest('.tab'); if (b) go(b.getAttribute('data-view')); });
+  $('tabs').addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+    const next = VIEWS[(VIEWS.indexOf(state.view) + (e.key === 'ArrowRight' ? 1 : VIEWS.length - 1)) % VIEWS.length];
+    go(next); $('tab-' + next).focus();
+  });
+  $('cafe').addEventListener('change', (e) => setCafe(+e.target.value));
+  $('day-today').addEventListener('click', () => { state.sumDay = 'today'; render(); });
+  $('day-yesterday').addEventListener('click', () => { state.sumDay = 'yesterday'; render(); });
+  $('sum-empty-btn').addEventListener('click', () => { state.sumDay = 'yesterday'; render(); });
+  $('hero-link').addEventListener('click', (e) => { state.sumDay = e.currentTarget.getAttribute('data-day'); go('summary'); });
+  $('league').addEventListener('click', (e) => { const row = e.target.closest('.league-row'); if (row) { setCafe(+row.getAttribute('data-cafe')); go('live'); window.scrollTo(0, 0); } });
+  document.addEventListener('pointerdown', (e) => { if (hideTip && !(e.target.closest && e.target.closest('.hit'))) hideTip(); });
+  window.addEventListener('hashchange', () => { const name = location.hash.slice(1); if (!name) setView('live'); else if (VIEWS.indexOf(name) >= 0) setView(name); });
+  window.addEventListener('resize', render);
+
+  $('cafe').value = String(state.cafe);
+  setView(location.hash.slice(1) || 'live');
+  setInterval(render, 1000);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { drawn.clear(); render(); });
+  window.cafeDemo = {CAFES, stats, simulate, clock};
+})();
+</script>
+</body>
+</html>
