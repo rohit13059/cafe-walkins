@@ -267,17 +267,17 @@ body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(
   </article>
 </section>
 
-<p class="foot" id="foot">This is a sample report with simulated numbers. No real cafe is connected yet. All times are India time.</p>
+<p class="foot" id="foot">This is a sample report with simulated numbers. No real cafe is connected yet. All times are Dubai time.</p>
 </div>
 
 <script>
 (() => {
   'use strict';
 
-  /* ------------------------------------------------------------ time (cafe time is India time) */
-  const IST = 19800000;
+  /* ------------------------------------------------------------ time (cafe time is Dubai time: UTC+4 all year, no daylight saving) */
+  const TZ = 14400000;
   const nowMs = () => (typeof window.DEMO_CLOCK === 'function' ? window.DEMO_CLOCK() : Date.now());
-  const clock = () => { const t = nowMs() + IST, day = Math.floor(t / 864e5); return {day, sec: Math.floor((t - day * 864e5) / 1000)}; };
+  const clock = () => { const t = nowMs() + TZ, day = Math.floor(t / 864e5); return {day, sec: Math.floor((t - day * 864e5) / 1000)}; };
   const dateOf = (day) => new Date(day * 864e5);
   const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const DOW_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
